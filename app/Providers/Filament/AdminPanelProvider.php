@@ -54,7 +54,7 @@ class AdminPanelProvider extends PanelProvider
         // FOTO LATAR (opsional). Kalau ada, latar abstrak dimatikan.
         // ============================================================
         $fotoFile = null;
-        foreach (['images/akuntansi-bg.webp', 'images/akuntansi-bg.jpg', 'images/akuntansi-bg.jpeg', 'images/akuntansi-bg.png'] as $f) {
+        foreach (['images/bg-serbuk.webp'] as $f) {
             if (file_exists(public_path($f))) {
                 $fotoFile = $f;
                 break;
