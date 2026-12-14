@@ -595,7 +595,7 @@ JS;
             ->theme('resources/css/filament/admin/theme.css')
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->login()
-            ->brandName('Akuntansi')
+            ->brandName('Akuntansi Serbuk')
             ->colors([
                 'primary' => Color::Amber,
             ])
