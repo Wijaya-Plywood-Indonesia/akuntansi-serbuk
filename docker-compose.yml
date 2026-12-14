@@ -1,69 +1,72 @@
-# PRODUKSI (VPS). Image dibangun oleh GitHub Actions lalu di-pull di sini.
 x-app: &app
-  image: ${APP_IMAGE}
-  restart: unless-stopped
+  build:
+    context: .
+    dockerfile: docker/php/Dockerfile
+    target: app
+  image: serbuk-app:latest
   env_file: .env
+  restart: unless-stopped
+  mem_limit: 256m
   volumes:
     - storage:/var/www/html/storage
-  depends_on:
-    db: { condition: service_healthy }
-    redis: { condition: service_started }
-  networks: [erp]
+  networks: [net]
 
 services:
   app:
     <<: *app
+    depends_on:
+      db: { condition: service_healthy }
 
   queue:
     <<: *app
     user: www-data
-    command: php artisan queue:work --sleep=3 --tries=3 --max-time=3600
+    mem_limit: 128m
+    command: php artisan queue:work --sleep=3 --tries=3 --timeout=120
+    depends_on: [app]
 
   scheduler:
     <<: *app
     user: www-data
+    mem_limit: 64m
     command: sh -c "while true; do php artisan schedule:run --no-interaction; sleep 60; done"
+    depends_on: [app]
 
   nginx:
-    image: ${WEB_IMAGE}
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+      target: web
+    image: serbuk-web:latest
     restart: unless-stopped
-    environment:
-      DOMAIN: ${DOMAIN}
-    ports: ["80:80", "443:443"]
+    mem_limit: 24m
+    # hanya bisa dijangkau dari host (nginx pintu masuk), tidak terbuka ke internet
+    ports: ["172.17.0.1:8086:80"]
     volumes:
       - storage:/var/www/html/storage:ro
-      - /etc/letsencrypt:/etc/letsencrypt:ro
     depends_on: [app]
-    networks: [erp]
+    networks: [net]
 
   db:
     image: mariadb:10.11
     restart: unless-stopped
+    mem_limit: 192m
+    ports: ["127.0.0.1:3315:3306"]
     environment:
       MARIADB_DATABASE: ${DB_DATABASE}
       MARIADB_USER: ${DB_USERNAME}
       MARIADB_PASSWORD: ${DB_PASSWORD}
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      TZ: Asia/Jakarta
-    command: --innodb-buffer-pool-size=512M --max-connections=100 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
-    volumes: [dbdata:/var/lib/mysql]
+    volumes:
+      - dbdata:/var/lib/mysql
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
       retries: 10
-    networks: [erp]      # tanpa "ports": DB tidak terbuka ke internet
-
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    command: redis-server --appendonly yes --maxmemory 128mb --maxmemory-policy allkeys-lru
-    volumes: [redisdata:/data]
-    networks: [erp]
-
-networks:
-  erp:
+    networks: [net]
 
 volumes:
   dbdata:
-  redisdata:
   storage:
+
+networks:
+  net:
