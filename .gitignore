@@ -48,3 +48,5 @@ docker/certbot/cloudflare.ini
 *.sql
 *.sql.gz
 *.dump
+
+.env.docker
