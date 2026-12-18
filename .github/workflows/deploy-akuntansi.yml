@@ -1,7 +1,5 @@
 # ============================================================
 # Deploy Akuntansi Serbuk (Docker, build di VPS)
-# Nama file SENGAJA sama dengan workflow lama yang ikut ter-clone,
-# supaya menimpanya (jangan ada dua workflow deploy di repo ini).
 # ============================================================
 name: Deploy Akuntansi Serbuk
 
@@ -55,6 +53,7 @@ jobs:
           port: ${{ secrets.SSH_PORT || 22 }}
           envs: APP_DIR,GIT_REF,EVENT_NAME,REF_TYPE,INPUT_SHIELD
           script_stop: true
+          command_timeout: 30m
           script: |
             set -eo pipefail
 
@@ -80,8 +79,8 @@ jobs:
             fi
             echo ">> commit di server: $(git log -1 --oneline) (sebelumnya $PREV)"
 
-            echo ">> build image (kode ada di dalam image)"
-            docker compose build
+            echo ">> build image (berurutan, hemat RAM)"
+            COMPOSE_PARALLEL_LIMIT=1 docker compose build
 
             echo ">> jalankan ulang app (migrate + optimize jalan otomatis di entrypoint)"
             docker compose up -d --no-deps app queue scheduler nginx
